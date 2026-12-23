@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 // PASTE YOUR TWO SUPABASE VALUES HERE
-const SUPABASE_URL = 'YOUR_PROJECT_URL';
-const SUPABASE_PUBLISHABLE_KEY = 'YOUR_PUBLISHABLE_KEY';
+const SUPABASE_URL = 'https://iluouujvxliigrsujjtz.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_o1PhYnuIf7_SVLVabgCucg_V8vW7rBj';
 const USERNAME_DOMAIN = '@nye.local';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
