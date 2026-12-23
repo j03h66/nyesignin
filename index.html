@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0a0b10">
+  <title>NYE Party — Guest Sign-In</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="dark-theme">
+  <div class="ambient-glow"></div>
+  <div class="ambient-glow glow-2"></div>
+
+  <!-- LOGIN SCREEN -->
+  <section id="login-screen" class="login-wrapper">
+    <div class="login-card">
+      <span class="nye-subtitle">NEW YEAR'S EVE 2026</span>
+      <h1 class="app-title" style="margin: 0.25rem 0 1.25rem;">NYE CELEBRATION</h1>
+      <form id="login-form" class="admin-form">
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input type="text" id="login-username" required autocomplete="username" autocapitalize="none" placeholder="e.g. admin">
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter password">
+        </div>
+        <p id="login-error" class="login-error hidden"></p>
+        <button type="submit" id="login-submit-btn" class="btn btn-gold w-full">
+          <i data-lucide="log-in"></i> Sign In
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- MAIN APP (shown after login) -->
+  <div id="app-shell" class="hidden">
+    <header class="app-header">
+      <div class="header-container">
+        <div class="logo-area">
+          <span class="nye-subtitle">NEW YEAR'S EVE 2026</span>
+          <h1 class="app-title">NYE CELEBRATION</h1>
+        </div>
+        <div class="header-controls">
+          <button id="toggle-admin-btn" class="btn btn-secondary btn-sm" type="button">
+            <i data-lucide="shield"></i> <span id="admin-btn-text">Admin</span>
+          </button>
+          <button id="logout-btn" class="btn btn-secondary btn-sm" type="button" aria-label="Sign out">
+            <i data-lucide="log-out"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- STATS BAR -->
+      <section class="stats-bar">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-label">Total</div>
+        </div>
+        <div class="stat-card checked-in-card">
+          <div class="stat-value" id="stat-checked-in">0</div>
+          <div class="stat-label">Checked In</div>
+        </div>
+        <div class="stat-card remaining-card">
+          <div class="stat-value" id="stat-remaining">0</div>
+          <div class="stat-label">Remaining</div>
+        </div>
+        <div class="stat-card vip-card">
+          <div class="stat-value" id="stat-vip">0</div>
+          <div class="stat-label">VIPs In</div>
+        </div>
+      </section>
+
+      <!-- MAIN SIGN-IN / SEARCH VIEW -->
+      <section id="sign-in-section" class="card">
+        <div class="search-container">
+          <div class="search-input-wrapper">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="search" id="guest-search" placeholder="Search guest name..." autocomplete="off" enterkeyhint="search">
+            <button id="clear-search" class="clear-btn" type="button" aria-label="Clear search">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+          <div class="filter-pills">
+            <button class="pill active" type="button" data-filter="all">All</button>
+            <button class="pill" type="button" data-filter="not-checked">Remaining</button>
+            <button class="pill" type="button" data-filter="checked">Checked In</button>
+            <button class="pill" type="button" data-filter="vip"><span class="vip-dot"></span> VIP</button>
+          </div>
+        </div>
+
+        <div class="list-header">
+          <div class="results-count" id="results-count">Showing 0 guests</div>
+          <button id="add-walkin-btn" class="btn btn-gold btn-sm" type="button">
+            <i data-lucide="user-plus"></i> Add Guest
+          </button>
+        </div>
+
+        <div class="guest-list-container">
+          <ul id="guest-list" class="guest-list"></ul>
+          <div id="no-results" class="no-results hidden">
+            <i data-lucide="user-x" class="no-results-icon"></i>
+            <p>No guests found matching that name</p>
+            <button id="add-matching-walkin" class="btn btn-gold" type="button">
+              <i data-lucide="user-plus"></i> Add as Guest
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADMIN PANEL -->
+      <section id="admin-section" class="card admin-panel hidden">
+        <div class="admin-header">
+          <div class="admin-title">
+            <i data-lucide="shield-alert" class="gold-text"></i>
+            <h2>Admin Dashboard</h2>
+          </div>
+          <button id="close-admin-btn" class="btn btn-secondary btn-sm" type="button">
+            <i data-lucide="x"></i> Close
+          </button>
+        </div>
+
+        <div class="admin-grid">
+          <div class="admin-card">
+            <h3><i data-lucide="user-plus" class="gold-text"></i> Add New Guest</h3>
+            <form id="admin-add-guest-form" class="admin-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="admin-first">First Name *</label>
+                  <input type="text" id="admin-first" required placeholder="e.g. Jane">
+                </div>
+                <div class="form-group">
+                  <label for="admin-last">Last Name *</label>
+                  <input type="text" id="admin-last" required placeholder="e.g. Doe">
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="admin-plus-ones">Plus Ones</label>
+                  <input type="number" id="admin-plus-ones" min="0" value="0" inputmode="numeric">
+                </div>
+                <div class="form-group checkbox-group">
+                  <label class="checkbox-container">
+                    <input type="checkbox" id="admin-vip">
+                    <span><i data-lucide="crown" class="gold-text"></i> VIP Guest</span>
+                  </label>
+                  <label class="checkbox-container">
+                    <input type="checkbox" id="admin-checkin">
+                    <span>Check in now</span>
+                  </label>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-gold w-full">
+                <i data-lucide="plus"></i> Add Guest to List
+              </button>
+            </form>
+          </div>
+
+          <div class="admin-card">
+            <h3><i data-lucide="settings" class="gold-text"></i> Import / Export / Reset</h3>
+            <div class="file-drop-area" id="drop-area">
+              <i data-lucide="upload-cloud" class="upload-icon"></i>
+              <p>Tap to upload CSV (or drag here)</p>
+              <input type="file" id="csv-file-input" accept=".csv,text/csv" class="file-input">
+            </div>
+            <div class="admin-action-buttons">
+              <button id="load-sample-btn" class="btn btn-secondary btn-sm" type="button">Load Demo</button>
+              <button id="export-csv-btn" class="btn btn-secondary btn-sm" type="button">
+                <i data-lucide="download"></i> Export CSV
+              </button>
+              <button id="reset-attendance-btn" class="btn btn-secondary btn-sm text-yellow" type="button">
+                <i data-lucide="rotate-ccw"></i> Reset Check-ins
+              </button>
+              <button id="clear-all-data-btn" class="btn btn-danger btn-sm" type="button">
+                <i data-lucide="trash-2"></i> Wipe All Data
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-manage-section mt-4">
+          <div class="admin-manage-header">
+            <h3><i data-lucide="users" class="gold-text"></i> Manage Guests (<span id="admin-guest-count">0</span>)</h3>
+            <div class="admin-search-wrapper">
+              <i data-lucide="search" class="admin-search-icon"></i>
+              <input type="search" id="admin-guest-search" placeholder="Search to remove guests...">
+            </div>
+          </div>
+
+          <div class="admin-table-container">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Guest Name</th>
+                  <th>VIP</th>
+                  <th>+1s</th>
+                  <th>Status</th>
+                  <th style="text-align: right;">Remove</th>
+                </tr>
+              </thead>
+              <tbody id="admin-table-body"></tbody>
+            </table>
+            <div id="admin-no-results" class="no-results hidden">No guests found</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ADD WALK-IN MODAL -->
+  <div id="walkin-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Add Guest</h2>
+        <button id="close-modal-btn" class="btn-icon" type="button" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="walkin-form">
+        <div class="form-group">
+          <label for="walkin-first">First Name *</label>
+          <input type="text" id="walkin-first" required placeholder="e.g. Jane">
+        </div>
+        <div class="form-group">
+          <label for="walkin-last">Last Name *</label>
+          <input type="text" id="walkin-last" required placeholder="e.g. Doe">
+        </div>
+        <div class="form-group row">
+          <label class="checkbox-container">
+            <input type="checkbox" id="walkin-vip">
+            <span><i data-lucide="crown" class="gold-text"></i> VIP</span>
+          </label>
+          <label class="checkbox-container">
+            <input type="checkbox" id="walkin-checkin" checked>
+            <span>Check in now</span>
+          </label>
+        </div>
+        <div class="form-group">
+          <label for="walkin-plus-ones">Plus Ones</label>
+          <input type="number" id="walkin-plus-ones" min="0" value="0" inputmode="numeric">
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancel-walkin-btn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-gold">Add Guest</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
