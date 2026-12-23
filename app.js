@@ -1,0 +1,563 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// PASTE YOUR TWO SUPABASE VALUES HERE
+const SUPABASE_URL = 'YOUR_PROJECT_URL';
+const SUPABASE_PUBLISHABLE_KEY = 'YOUR_PUBLISHABLE_KEY';
+const USERNAME_DOMAIN = '@nye.local';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+let guests = [];
+let currentFilter = 'all';
+let searchQuery = '';
+let adminSearchQuery = '';
+let realtimeChannel = null;
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getSampleGuests() {
+  return [
+    { first_name: 'Alex', last_name: 'Morgan', vip: true, plus_ones: 1, checked_in: false, check_in_time: null, walk_in: false },
+    { first_name: 'Elena', last_name: 'Rostova', vip: true, plus_ones: 0, checked_in: false, check_in_time: null, walk_in: false },
+    { first_name: 'Marcus', last_name: 'Chen', vip: false, plus_ones: 2, checked_in: false, check_in_time: null, walk_in: false },
+    { first_name: 'Jordan', last_name: 'Taylor', vip: false, plus_ones: 0, checked_in: false, check_in_time: null, walk_in: false },
+    { first_name: 'Sarah', last_name: 'Jenkins', vip: true, plus_ones: 1, checked_in: false, check_in_time: null, walk_in: false },
+    { first_name: 'David', last_name: 'Kim', vip: false, plus_ones: 0, checked_in: false, check_in_time: null, walk_in: false }
+  ];
+}
+
+async function fetchGuests() {
+  const { data, error } = await supabase
+    .from('guests')
+    .select('*')
+    .order('last_name', { ascending: true });
+
+  if (error) {
+    console.error('Error fetching guests:', error);
+    return;
+  }
+
+  guests = data || [];
+  renderAll();
+}
+
+function startRealtime() {
+  stopRealtime();
+  realtimeChannel = supabase
+    .channel('guests-realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'guests' }, () => {
+      fetchGuests();
+    })
+    .subscribe();
+}
+
+function stopRealtime() {
+  if (realtimeChannel) {
+    supabase.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+  }
+}
+
+function showApp(loggedIn) {
+  const loginScreen = document.getElementById('login-screen');
+  const appShell = document.getElementById('app-shell');
+
+  if (loggedIn) {
+    loginScreen.classList.add('hidden');
+    appShell.classList.remove('hidden');
+    fetchGuests();
+    startRealtime();
+  } else {
+    stopRealtime();
+    guests = [];
+    renderAll();
+    appShell.classList.add('hidden');
+    loginScreen.classList.remove('hidden');
+  }
+  lucide.createIcons();
+}
+
+function renderAll() {
+  renderStats();
+  renderGuestList();
+  renderAdminTable();
+}
+
+function renderStats() {
+  const total = guests.length;
+  const checkedIn = guests.filter(g => g.checked_in).length;
+  const remaining = total - checkedIn;
+  const vipCheckedIn = guests.filter(g => g.vip && g.checked_in).length;
+
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('stat-checked-in').textContent = checkedIn;
+  document.getElementById('stat-remaining').textContent = remaining;
+  document.getElementById('stat-vip').textContent = vipCheckedIn;
+
+  const adminCountEl = document.getElementById('admin-guest-count');
+  if (adminCountEl) adminCountEl.textContent = total;
+}
+
+function renderGuestList() {
+  const listEl = document.getElementById('guest-list');
+  const noResultsEl = document.getElementById('no-results');
+  const countEl = document.getElementById('results-count');
+  if (!listEl) return;
+
+  listEl.innerHTML = '';
+
+  const filtered = guests.filter(guest => {
+    const fullName = `${guest.first_name} ${guest.last_name}`.toLowerCase();
+    if (!fullName.includes(searchQuery.trim().toLowerCase())) return false;
+    if (currentFilter === 'checked') return guest.checked_in;
+    if (currentFilter === 'not-checked') return !guest.checked_in;
+    if (currentFilter === 'vip') return guest.vip;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (a.checked_in !== b.checked_in) return a.checked_in ? 1 : -1;
+    return `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`);
+  });
+
+  countEl.textContent = `Showing ${filtered.length} of ${guests.length}`;
+
+  if (filtered.length === 0) {
+    noResultsEl.classList.remove('hidden');
+    listEl.classList.add('hidden');
+    return;
+  }
+
+  noResultsEl.classList.add('hidden');
+  listEl.classList.remove('hidden');
+
+  filtered.forEach(guest => {
+    const li = document.createElement('li');
+    li.className = `guest-row ${guest.checked_in ? 'checked-in' : ''}`;
+
+    const vipBadge = guest.vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i> VIP</span>` : '';
+    const walkInBadge = guest.walk_in ? `<span class="badge badge-walkin">Walk-in</span>` : '';
+    const plusOnesText = guest.plus_ones > 0 ? `+${guest.plus_ones}` : '';
+    const timeText = guest.checked_in && guest.check_in_time
+      ? `In ${new Date(guest.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+      : '';
+    const metaParts = [plusOnesText, timeText].filter(Boolean).join(' • ');
+
+    li.innerHTML = `
+      <div class="guest-info">
+        <div class="guest-details">
+          <span class="guest-name">${escapeHtml(guest.first_name)} ${escapeHtml(guest.last_name)}</span>
+          <div class="guest-meta">
+            ${vipBadge}
+            ${walkInBadge}
+            ${metaParts ? `<span>${escapeHtml(metaParts)}</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="check-in-toggle-container">
+        <label class="check-in-switch ${guest.checked_in ? 'is-checked' : ''}">
+          <input type="checkbox" class="checkin-checkbox" ${guest.checked_in ? 'checked' : ''}>
+          <span class="switch-indicator"></span>
+          <span class="switch-text">${guest.checked_in ? 'Checked In' : 'Sign In'}</span>
+        </label>
+      </div>
+    `;
+
+    li.querySelector('.checkin-checkbox').addEventListener('change', (e) => {
+      toggleCheckIn(guest.id, e.target.checked);
+    });
+
+    listEl.appendChild(li);
+  });
+
+  lucide.createIcons();
+}
+
+function renderAdminTable() {
+  const tableBody = document.getElementById('admin-table-body');
+  const adminNoResults = document.getElementById('admin-no-results');
+  if (!tableBody) return;
+
+  tableBody.innerHTML = '';
+
+  const filtered = guests.filter(guest => {
+    const fullName = `${guest.first_name} ${guest.last_name}`.toLowerCase();
+    return fullName.includes(adminSearchQuery.trim().toLowerCase());
+  });
+
+  filtered.sort((a, b) => `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`));
+
+  if (filtered.length === 0) {
+    adminNoResults.classList.remove('hidden');
+    return;
+  }
+
+  adminNoResults.classList.add('hidden');
+
+  filtered.forEach(guest => {
+    const tr = document.createElement('tr');
+    const vipText = guest.vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i> VIP</span>` : '—';
+    const statusText = guest.checked_in
+      ? `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--emerald-green);">In</span>`
+      : `<span class="badge" style="background: rgba(255, 255, 255, 0.05); color: var(--text-secondary);">Out</span>`;
+
+    tr.innerHTML = `
+      <td><strong>${escapeHtml(guest.first_name)} ${escapeHtml(guest.last_name)}</strong> ${guest.walk_in ? '<span class="badge badge-walkin">Walk-in</span>' : ''}</td>
+      <td>${vipText}</td>
+      <td>+${Number(guest.plus_ones) || 0}</td>
+      <td>${statusText}</td>
+      <td style="text-align: right;">
+        <button class="btn-icon-danger remove-guest-btn" type="button" title="Remove Guest" aria-label="Remove guest">
+          <i data-lucide="trash-2"></i>
+        </button>
+      </td>
+    `;
+
+    tr.querySelector('.remove-guest-btn').addEventListener('click', () => {
+      removeGuest(guest.id, `${guest.first_name} ${guest.last_name}`);
+    });
+
+    tableBody.appendChild(tr);
+  });
+
+  lucide.createIcons();
+}
+
+async function toggleCheckIn(id, isChecked) {
+  const { error } = await supabase
+    .from('guests')
+    .update({
+      checked_in: isChecked,
+      check_in_time: isChecked ? new Date().toISOString() : null
+    })
+    .eq('id', id);
+
+  if (error) {
+    alert(`Could not update guest: ${error.message}`);
+  } else {
+    fetchGuests();
+  }
+}
+
+async function addGuest(guestData) {
+  const { error } = await supabase.from('guests').insert([guestData]);
+  if (error) {
+    alert(`Could not add guest: ${error.message}`);
+  } else {
+    fetchGuests();
+  }
+}
+
+async function removeGuest(id, name) {
+  if (!confirm(`Remove ${name} from the guest list?`)) return;
+  const { error } = await supabase.from('guests').delete().eq('id', id);
+  if (error) {
+    alert(`Could not remove guest: ${error.message}`);
+  } else {
+    fetchGuests();
+  }
+}
+
+function setupEventListeners() {
+  // Login Form
+  const loginForm = document.getElementById('login-form');
+  const loginError = document.getElementById('login-error');
+  const loginBtn = document.getElementById('login-submit-btn');
+
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    loginError.classList.add('hidden');
+    loginBtn.disabled = true;
+
+    const rawUsername = document.getElementById('login-username').value.trim();
+    const email = rawUsername.includes('@') ? rawUsername : `${rawUsername}${USERNAME_DOMAIN}`;
+    const password = document.getElementById('login-password').value;
+
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    loginBtn.disabled = false;
+
+    if (error) {
+      loginError.textContent = error.message || 'Invalid username or password.';
+      loginError.classList.remove('hidden');
+    } else {
+      loginForm.reset();
+    }
+  });
+
+  // Logout
+  document.getElementById('logout-btn').addEventListener('click', async () => {
+    await supabase.auth.signOut();
+  });
+
+  // Admin Toggle
+  const toggleAdminBtn = document.getElementById('toggle-admin-btn');
+  const closeAdminBtn = document.getElementById('close-admin-btn');
+  const adminSection = document.getElementById('admin-section');
+  const signInSection = document.getElementById('sign-in-section');
+  const adminBtnText = document.getElementById('admin-btn-text');
+
+  function toggleAdminView() {
+    const isHidden = adminSection.classList.contains('hidden');
+    if (isHidden) {
+      adminSection.classList.remove('hidden');
+      signInSection.classList.add('hidden');
+      adminBtnText.textContent = 'Sign-In';
+    } else {
+      adminSection.classList.add('hidden');
+      signInSection.classList.remove('hidden');
+      adminBtnText.textContent = 'Admin';
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  toggleAdminBtn.addEventListener('click', toggleAdminView);
+  closeAdminBtn.addEventListener('click', toggleAdminView);
+
+  // Admin Search
+  document.getElementById('admin-guest-search').addEventListener('input', (e) => {
+    adminSearchQuery = e.target.value;
+    renderAdminTable();
+  });
+
+  // Admin Add Guest Form
+  document.getElementById('admin-add-guest-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const first = document.getElementById('admin-first').value.trim();
+    const last = document.getElementById('admin-last').value.trim();
+    const plusOnes = parseInt(document.getElementById('admin-plus-ones').value, 10) || 0;
+    const isVip = document.getElementById('admin-vip').checked;
+    const isCheckedIn = document.getElementById('admin-checkin').checked;
+
+    if (first && last) {
+      await addGuest({
+        first_name: first,
+        last_name: last,
+        vip: isVip,
+        plus_ones: plusOnes,
+        checked_in: isCheckedIn,
+        check_in_time: isCheckedIn ? new Date().toISOString() : null,
+        walk_in: true
+      });
+      e.target.reset();
+    }
+  });
+
+  // Main Search
+  const searchInput = document.getElementById('guest-search');
+  searchInput.addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    renderGuestList();
+  });
+
+  document.getElementById('clear-search').addEventListener('click', () => {
+    searchInput.value = '';
+    searchQuery = '';
+    renderGuestList();
+  });
+
+  // Filters
+  document.querySelectorAll('.pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      currentFilter = pill.dataset.filter;
+      renderGuestList();
+    });
+  });
+
+  // Walk-in Modal
+  const walkinModal = document.getElementById('walkin-modal');
+  const walkinForm = document.getElementById('walkin-form');
+
+  const openModal = () => {
+    walkinModal.classList.remove('hidden');
+    if (searchQuery) {
+      const parts = searchQuery.trim().split(/\s+/);
+      document.getElementById('walkin-first').value = parts[0] || '';
+      document.getElementById('walkin-last').value = parts.slice(1).join(' ') || '';
+    }
+  };
+
+  const closeModal = () => {
+    walkinModal.classList.add('hidden');
+    walkinForm.reset();
+  };
+
+  document.getElementById('add-walkin-btn').addEventListener('click', openModal);
+  document.getElementById('add-matching-walkin').addEventListener('click', openModal);
+  document.getElementById('close-modal-btn').addEventListener('click', closeModal);
+  document.getElementById('cancel-walkin-btn').addEventListener('click', closeModal);
+
+  walkinForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const first = document.getElementById('walkin-first').value.trim();
+    const last = document.getElementById('walkin-last').value.trim();
+    const isVip = document.getElementById('walkin-vip').checked;
+    const immediateCheckin = document.getElementById('walkin-checkin').checked;
+    const plusOnes = parseInt(document.getElementById('walkin-plus-ones').value, 10) || 0;
+
+    if (first && last) {
+      await addGuest({
+        first_name: first,
+        last_name: last,
+        vip: isVip,
+        plus_ones: plusOnes,
+        checked_in: immediateCheckin,
+        check_in_time: immediateCheckin ? new Date().toISOString() : null,
+        walk_in: true
+      });
+      closeModal();
+    }
+  });
+
+  // CSV Import
+  const dropArea = document.getElementById('drop-area');
+  const fileInput = document.getElementById('csv-file-input');
+
+  dropArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropArea.style.borderColor = 'var(--gold-primary)';
+  });
+  dropArea.addEventListener('dragleave', () => {
+    dropArea.style.borderColor = 'var(--border-color)';
+  });
+  dropArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropArea.style.borderColor = 'var(--border-color)';
+    if (e.dataTransfer.files.length > 0) handleCsvFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) handleCsvFile(e.target.files[0]);
+    fileInput.value = '';
+  });
+
+  // Load Demo Data
+  document.getElementById('load-sample-btn').addEventListener('click', async () => {
+    if (!confirm('Add 6 demo guests to the database?')) return;
+    const { error } = await supabase.from('guests').insert(getSampleGuests());
+    if (error) alert(`Error loading demo guests: ${error.message}`);
+    else fetchGuests();
+  });
+
+  // Export CSV
+  document.getElementById('export-csv-btn').addEventListener('click', exportToCsv);
+
+  // Reset Check-ins
+  document.getElementById('reset-attendance-btn').addEventListener('click', async () => {
+    if (!confirm('Un-check all guests across all devices?')) return;
+    const { error } = await supabase
+      .from('guests')
+      .update({ checked_in: false, check_in_time: null })
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    if (error) alert(`Error resetting check-ins: ${error.message}`);
+    else fetchGuests();
+  });
+
+  // Wipe All Data
+  document.getElementById('clear-all-data-btn').addEventListener('click', async () => {
+    if (!confirm('Delete ALL guests from the database across all devices?')) return;
+    const { error } = await supabase
+      .from('guests')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    if (error) alert(`Error wiping guests: ${error.message}`);
+    else fetchGuests();
+  });
+}
+
+function handleCsvFile(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => parseCsv(e.target.result);
+  reader.readAsText(file);
+}
+
+async function parseCsv(text) {
+  const lines = text.split(/\r?\n/);
+  if (lines.length < 2) return;
+
+  const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+  const newGuests = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const values = lines[i].split(',').map(v => v.trim());
+
+    const first = values[0] || '';
+    const last = values[1] || '';
+    let vip = false;
+    let plusOnes = 0;
+
+    const vipIdx = headers.indexOf('vip');
+    if (vipIdx !== -1 && values[vipIdx]) {
+      vip = ['yes', 'true', '1', 'y', 'vip'].includes(values[vipIdx].toLowerCase());
+    }
+
+    const plusIdx = headers.findIndex(h => h.includes('plus') || h.includes('guest'));
+    if (plusIdx !== -1 && values[plusIdx]) {
+      plusOnes = parseInt(values[plusIdx], 10) || 0;
+    }
+
+    if (first) {
+      newGuests.push({
+        first_name: first,
+        last_name: last,
+        vip,
+        plus_ones: plusOnes,
+        checked_in: false,
+        check_in_time: null,
+        walk_in: false
+      });
+    }
+  }
+
+  if (newGuests.length === 0) return;
+
+  if (confirm(`Found ${newGuests.length} guests. Press OK to add them to the database, or Cancel to abort.`)) {
+    const { error } = await supabase.from('guests').insert(newGuests);
+    if (error) alert(`Error importing CSV: ${error.message}`);
+    else fetchGuests();
+  }
+}
+
+function exportToCsv() {
+  const headers = ['First Name', 'Last Name', 'VIP', 'Plus Ones', 'Checked In', 'Check In Time', 'Walk In'];
+  const rows = guests.map(g => [
+    g.first_name,
+    g.last_name,
+    g.vip ? 'Yes' : 'No',
+    g.plus_ones,
+    g.checked_in ? 'Yes' : 'No',
+    g.check_in_time ? new Date(g.check_in_time).toLocaleString() : '',
+    g.walk_in ? 'Yes' : 'No'
+  ]);
+
+  const csvContent = [
+    headers.join(','),
+    ...rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+  ].join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `nye-attendance-${new Date().toISOString().split('T')[0]}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+// Start app & watch auth state
+lucide.createIcons();
+setupEventListeners();
+
+supabase.auth.onAuthStateChange((_event, session) => {
+  showApp(Boolean(session));
+});
