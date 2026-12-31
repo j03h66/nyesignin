@@ -1,12 +1,29 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-// PASTE YOUR TWO SUPABASE VALUES + SET YOUR ADMIN PASSWORD HERE
+// PASTE YOUR REAL SUPABASE VALUES HERE
 const SUPABASE_URL = 'YOUR_PROJECT_URL';
 const SUPABASE_PUBLISHABLE_KEY = 'YOUR_PUBLISHABLE_KEY';
 const USERNAME_DOMAIN = '@nye.local';
 const ADMIN_PASSWORD = 'admin';
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let supabase = null;
+let supabaseInitError = null;
+
+try {
+  if (
+    !SUPABASE_URL ||
+    !SUPABASE_URL.startsWith('http') ||
+    SUPABASE_URL.includes('YOUR_PROJECT_URL') ||
+    !SUPABASE_PUBLISHABLE_KEY ||
+    SUPABASE_PUBLISHABLE_KEY.includes('YOUR_PUBLISHABLE_KEY')
+  ) {
+    throw new Error('Supabase URL or Publishable Key is missing in app.js.');
+  }
+  supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+} catch (err) {
+  supabaseInitError = err.message;
+  console.error('Supabase init failed:', err);
+}
 
 let guests = [];
 let currentFilter = 'all';
@@ -15,6 +32,12 @@ let adminSearchQuery = '';
 let realtimeChannel = null;
 let adminUnlocked = false;
 
+function refreshIcons() {
+  if (window.lucide && typeof window.lucide.createIcons === 'function') {
+    window.lucide.createIcons();
+  }
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -22,6 +45,13 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function showLoginError(message) {
+  const loginError = document.getElementById('login-error');
+  if (!loginError) return;
+  loginError.textContent = message;
+  loginError.classList.remove('hidden');
 }
 
 function getSampleGuests() {
@@ -36,6 +66,7 @@ function getSampleGuests() {
 }
 
 async function fetchGuests() {
+  if (!supabase) return;
   const { data, error } = await supabase
     .from('guests')
     .select('*')
@@ -51,6 +82,7 @@ async function fetchGuests() {
 }
 
 function startRealtime() {
+  if (!supabase) return;
   stopRealtime();
   realtimeChannel = supabase
     .channel('guests-realtime')
@@ -61,7 +93,7 @@ function startRealtime() {
 }
 
 function stopRealtime() {
-  if (realtimeChannel) {
+  if (supabase && realtimeChannel) {
     supabase.removeChannel(realtimeChannel);
     realtimeChannel = null;
   }
@@ -87,7 +119,7 @@ function showApp(loggedIn) {
     appShell.classList.add('hidden');
     loginScreen.classList.remove('hidden');
   }
-  lucide.createIcons();
+  refreshIcons();
 }
 
 function renderAll() {
@@ -183,7 +215,7 @@ function renderGuestList() {
     listEl.appendChild(li);
   });
 
-  lucide.createIcons();
+  refreshIcons();
 }
 
 function renderAdminTable() {
@@ -233,10 +265,11 @@ function renderAdminTable() {
     tableBody.appendChild(tr);
   });
 
-  lucide.createIcons();
+  refreshIcons();
 }
 
 async function toggleCheckIn(id, isChecked) {
+  if (!supabase) return;
   const { error } = await supabase
     .from('guests')
     .update({
@@ -253,6 +286,7 @@ async function toggleCheckIn(id, isChecked) {
 }
 
 async function addGuest(guestData) {
+  if (!supabase) return;
   const { error } = await supabase.from('guests').insert([guestData]);
   if (error) {
     alert(`Could not add guest: ${error.message}`);
@@ -262,6 +296,7 @@ async function addGuest(guestData) {
 }
 
 async function removeGuest(id, name) {
+  if (!supabase) return;
   if (!confirm(`Remove ${name} from the guest list?`)) return;
   const { error } = await supabase.from('guests').delete().eq('id', id);
   if (error) {
@@ -280,27 +315,37 @@ function setupEventListeners() {
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     loginError.classList.add('hidden');
+
+    if (!supabase) {
+      showLoginError(supabaseInitError || 'Supabase is not configured. Check app.js.');
+      return;
+    }
+
     loginBtn.disabled = true;
 
-    const rawUsername = document.getElementById('login-username').value.trim();
-    const email = rawUsername.includes('@') ? rawUsername : `${rawUsername}${USERNAME_DOMAIN}`;
-    const password = document.getElementById('login-password').value;
+    try {
+      const rawUsername = document.getElementById('login-username').value.trim();
+      const email = rawUsername.includes('@') ? rawUsername : `${rawUsername}${USERNAME_DOMAIN}`;
+      const password = document.getElementById('login-password').value;
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    loginBtn.disabled = false;
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
 
-    if (error) {
-      loginError.textContent = error.message || 'Invalid username or password.';
-      loginError.classList.remove('hidden');
-    } else {
-      loginForm.reset();
+      if (error) {
+        showLoginError(error.message || 'Invalid username or password.');
+      } else {
+        loginForm.reset();
+      }
+    } catch (err) {
+      showLoginError(err.message || 'Network error while signing in.');
+    } finally {
+      loginBtn.disabled = false;
     }
   });
 
   // Logout
   document.getElementById('logout-btn').addEventListener('click', async () => {
     adminUnlocked = false;
-    await supabase.auth.signOut();
+    if (supabase) await supabase.auth.signOut();
   });
 
   // Admin Toggle (Password Protected)
@@ -491,6 +536,7 @@ function setupEventListeners() {
 
   // Load Demo Data
   document.getElementById('load-sample-btn').addEventListener('click', async () => {
+    if (!supabase) return;
     if (!confirm('Add 6 demo guests to the database?')) return;
     const { error } = await supabase.from('guests').insert(getSampleGuests());
     if (error) alert(`Error loading demo guests: ${error.message}`);
@@ -502,6 +548,7 @@ function setupEventListeners() {
 
   // Reset Check-ins
   document.getElementById('reset-attendance-btn').addEventListener('click', async () => {
+    if (!supabase) return;
     if (!confirm('Un-check all guests across all devices?')) return;
     const { error } = await supabase
       .from('guests')
@@ -513,6 +560,7 @@ function setupEventListeners() {
 
   // Wipe All Data
   document.getElementById('clear-all-data-btn').addEventListener('click', async () => {
+    if (!supabase) return;
     if (!confirm('Delete ALL guests from the database across all devices?')) return;
     const { error } = await supabase
       .from('guests')
@@ -530,6 +578,7 @@ function handleCsvFile(file) {
 }
 
 async function parseCsv(text) {
+  if (!supabase) return;
   const lines = text.split(/\r?\n/);
   if (lines.length < 2) return;
 
@@ -605,10 +654,18 @@ function exportToCsv() {
   URL.revokeObjectURL(url);
 }
 
-// Start app & watch auth state
-lucide.createIcons();
+// Start app safely
+refreshIcons();
 setupEventListeners();
 
-supabase.auth.onAuthStateChange((_event, session) => {
-  showApp(Boolean(session));
-});
+if (supabaseInitError) {
+  showLoginError(supabaseInitError);
+} else {
+  supabase.auth.getSession().then(({ data: { session } }) => {
+    showApp(Boolean(session));
+  });
+
+  supabase.auth.onAuthStateChange((_event, session) => {
+    showApp(Boolean(session));
+  });
+}
