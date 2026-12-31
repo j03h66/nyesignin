@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 // PASTE YOUR REAL SUPABASE VALUES HERE
-const SUPABASE_URL = 'https://supabase.com/dashboard/project/iluouujvxliigrsujjtz/settings/general';
+const SUPABASE_URL = 'https://iluouujvxliigrsujjtz.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_o1PhYnuIf7_SVLVabgCucg_V8vW7rBj';
 const USERNAME_DOMAIN = '@nye.local';
 const ADMIN_PASSWORD = 'admin';
