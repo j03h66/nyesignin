@@ -25,7 +25,7 @@
       <form id="login-form" class="admin-form">
         <div class="form-group">
           <label for="login-username">Username</label>
-          <input type="text" id="login-username" required autocomplete="username" autocapitalize="none" placeholder="e.g. admin">
+          <input type="text" id="login-username" required autocomplete="username" autocapitalize="none" placeholder="e.g. admin1">
         </div>
         <div class="form-group">
           <label for="login-password">Password</label>
@@ -191,7 +191,7 @@
             <h3><i data-lucide="users" class="gold-text"></i> Manage Guests (<span id="admin-guest-count">0</span>)</h3>
             <div class="admin-search-wrapper">
               <i data-lucide="search" class="admin-search-icon"></i>
-              <input type="search" id="admin-guest-search" placeholder="Search to remove guests...">
+              <input type="search" id="admin-guest-search" placeholder="Search to edit or remove...">
             </div>
           </div>
 
@@ -203,7 +203,7 @@
                   <th>VIP</th>
                   <th>+1s</th>
                   <th>Status</th>
-                  <th style="text-align: right;">Remove</th>
+                  <th style="text-align: right;">Actions</th>
                 </tr>
               </thead>
               <tbody id="admin-table-body"></tbody>
@@ -269,6 +269,49 @@
         <div class="modal-actions">
           <button type="button" id="cancel-admin-auth-btn" class="btn btn-secondary">Cancel</button>
           <button type="submit" class="btn btn-gold">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT GUEST MODAL -->
+  <div id="edit-guest-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Edit Guest</h2>
+        <button id="close-edit-modal-btn" class="btn-icon" type="button" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="edit-guest-form">
+        <input type="hidden" id="edit-guest-id">
+        <div class="form-group">
+          <label for="edit-first">First Name *</label>
+          <input type="text" id="edit-first" required>
+        </div>
+        <div class="form-group">
+          <label for="edit-last">Last Name *</label>
+          <input type="text" id="edit-last" required>
+        </div>
+        <div class="form-group">
+          <label for="edit-plus-ones">Plus Ones</label>
+          <input type="number" id="edit-plus-ones" min="0" value="0" inputmode="numeric">
+        </div>
+        <div class="form-group row" style="flex-wrap: wrap;">
+          <label class="checkbox-container">
+            <input type="checkbox" id="edit-vip">
+            <span><i data-lucide="crown" class="gold-text"></i> VIP</span>
+          </label>
+          <label class="checkbox-container">
+            <input type="checkbox" id="edit-walkin">
+            <span>Walk-in</span>
+          </label>
+          <label class="checkbox-container">
+            <input type="checkbox" id="edit-checkin">
+            <span>Checked in</span>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancel-edit-btn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-gold">Save Changes</button>
         </div>
       </form>
     </div>
