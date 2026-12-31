@@ -1,9 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-// PASTE YOUR TWO SUPABASE VALUES HERE
-const SUPABASE_URL = 'https://iluouujvxliigrsujjtz.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_o1PhYnuIf7_SVLVabgCucg_V8vW7rBj';
+// PASTE YOUR TWO SUPABASE VALUES + SET YOUR ADMIN PASSWORD HERE
+const SUPABASE_URL = 'YOUR_PROJECT_URL';
+const SUPABASE_PUBLISHABLE_KEY = 'YOUR_PUBLISHABLE_KEY';
 const USERNAME_DOMAIN = '@nye.local';
+const ADMIN_PASSWORD = 'CHANGE_ME';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
@@ -12,6 +13,7 @@ let currentFilter = 'all';
 let searchQuery = '';
 let adminSearchQuery = '';
 let realtimeChannel = null;
+let adminUnlocked = false;
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -75,9 +77,13 @@ function showApp(loggedIn) {
     fetchGuests();
     startRealtime();
   } else {
+    adminUnlocked = false;
     stopRealtime();
     guests = [];
     renderAll();
+    document.getElementById('admin-section').classList.add('hidden');
+    document.getElementById('sign-in-section').classList.remove('hidden');
+    document.getElementById('admin-btn-text').textContent = 'Admin';
     appShell.classList.add('hidden');
     loginScreen.classList.remove('hidden');
   }
@@ -293,32 +299,77 @@ function setupEventListeners() {
 
   // Logout
   document.getElementById('logout-btn').addEventListener('click', async () => {
+    adminUnlocked = false;
     await supabase.auth.signOut();
   });
 
-  // Admin Toggle
+  // Admin Toggle (Password Protected)
   const toggleAdminBtn = document.getElementById('toggle-admin-btn');
   const closeAdminBtn = document.getElementById('close-admin-btn');
   const adminSection = document.getElementById('admin-section');
   const signInSection = document.getElementById('sign-in-section');
   const adminBtnText = document.getElementById('admin-btn-text');
 
-  function toggleAdminView() {
-    const isHidden = adminSection.classList.contains('hidden');
-    if (isHidden) {
-      adminSection.classList.remove('hidden');
-      signInSection.classList.add('hidden');
-      adminBtnText.textContent = 'Sign-In';
-    } else {
-      adminSection.classList.add('hidden');
-      signInSection.classList.remove('hidden');
-      adminBtnText.textContent = 'Admin';
-    }
+  const adminAuthModal = document.getElementById('admin-auth-modal');
+  const adminAuthForm = document.getElementById('admin-auth-form');
+  const adminPasswordInput = document.getElementById('admin-password-input');
+  const adminAuthError = document.getElementById('admin-auth-error');
+
+  function openAdminPanel() {
+    adminSection.classList.remove('hidden');
+    signInSection.classList.add('hidden');
+    adminBtnText.textContent = 'Sign-In';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  toggleAdminBtn.addEventListener('click', toggleAdminView);
-  closeAdminBtn.addEventListener('click', toggleAdminView);
+  function closeAdminPanel() {
+    adminSection.classList.add('hidden');
+    signInSection.classList.remove('hidden');
+    adminBtnText.textContent = 'Admin';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openAdminAuthModal() {
+    adminAuthError.classList.add('hidden');
+    adminPasswordInput.value = '';
+    adminAuthModal.classList.remove('hidden');
+    setTimeout(() => adminPasswordInput.focus(), 50);
+  }
+
+  function closeAdminAuthModal() {
+    adminAuthModal.classList.add('hidden');
+    adminPasswordInput.value = '';
+    adminAuthError.classList.add('hidden');
+  }
+
+  toggleAdminBtn.addEventListener('click', () => {
+    const isHidden = adminSection.classList.contains('hidden');
+    if (isHidden) {
+      if (adminUnlocked) {
+        openAdminPanel();
+      } else {
+        openAdminAuthModal();
+      }
+    } else {
+      closeAdminPanel();
+    }
+  });
+
+  closeAdminBtn.addEventListener('click', closeAdminPanel);
+  document.getElementById('close-admin-auth-btn').addEventListener('click', closeAdminAuthModal);
+  document.getElementById('cancel-admin-auth-btn').addEventListener('click', closeAdminAuthModal);
+
+  adminAuthForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (adminPasswordInput.value === ADMIN_PASSWORD) {
+      adminUnlocked = true;
+      closeAdminAuthModal();
+      openAdminPanel();
+    } else {
+      adminAuthError.classList.remove('hidden');
+      adminPasswordInput.select();
+    }
+  });
 
   // Admin Search
   document.getElementById('admin-guest-search').addEventListener('input', (e) => {
