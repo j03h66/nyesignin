@@ -29,6 +29,10 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function formatGuestName(guest) {
+  return [guest.first_name, guest.last_name].filter(Boolean).join(' ').trim();
+}
+
 function showLoginError(message) {
   const loginError = document.getElementById('login-error');
   if (!loginError) return;
@@ -132,7 +136,7 @@ function renderGuestList() {
   listEl.innerHTML = '';
 
   const filtered = guests.filter(guest => {
-    const fullName = `${guest.first_name} ${guest.last_name}`.toLowerCase();
+    const fullName = formatGuestName(guest).toLowerCase();
     if (!fullName.includes(searchQuery.trim().toLowerCase())) return false;
     if (currentFilter === 'checked') return guest.checked_in;
     if (currentFilter === 'not-checked') return !guest.checked_in;
@@ -142,7 +146,9 @@ function renderGuestList() {
 
   filtered.sort((a, b) => {
     if (a.checked_in !== b.checked_in) return a.checked_in ? 1 : -1;
-    return `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`);
+    const keyA = `${a.last_name || a.first_name || ''} ${a.first_name || ''}`.trim();
+    const keyB = `${b.last_name || b.first_name || ''} ${b.first_name || ''}`.trim();
+    return keyA.localeCompare(keyB);
   });
 
   countEl.textContent = `Showing ${filtered.length} of ${guests.length}`;
@@ -171,7 +177,7 @@ function renderGuestList() {
     li.innerHTML = `
       <div class="guest-info">
         <div class="guest-details">
-          <span class="guest-name">${escapeHtml(guest.first_name)} ${escapeHtml(guest.last_name)}</span>
+          <span class="guest-name">${escapeHtml(formatGuestName(guest))}</span>
           <div class="guest-meta">
             ${vipBadge}
             ${walkInBadge}
@@ -206,11 +212,15 @@ function renderAdminTable() {
   tableBody.innerHTML = '';
 
   const filtered = guests.filter(guest => {
-    const fullName = `${guest.first_name} ${guest.last_name}`.toLowerCase();
+    const fullName = formatGuestName(guest).toLowerCase();
     return fullName.includes(adminSearchQuery.trim().toLowerCase());
   });
 
-  filtered.sort((a, b) => `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`));
+  filtered.sort((a, b) => {
+    const keyA = `${a.last_name || a.first_name || ''} ${a.first_name || ''}`.trim();
+    const keyB = `${b.last_name || b.first_name || ''} ${b.first_name || ''}`.trim();
+    return keyA.localeCompare(keyB);
+  });
 
   if (filtered.length === 0) {
     adminNoResults.classList.remove('hidden');
@@ -221,13 +231,14 @@ function renderAdminTable() {
 
   filtered.forEach(guest => {
     const tr = document.createElement('tr');
+    const displayName = formatGuestName(guest);
     const vipText = guest.vip ? `<span class="badge badge-vip"><i data-lucide="crown"></i> VIP</span>` : '—';
     const statusText = guest.checked_in
       ? `<span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--emerald-green);">In</span>`
       : `<span class="badge" style="background: rgba(255, 255, 255, 0.05); color: var(--text-secondary);">Out</span>`;
 
     tr.innerHTML = `
-      <td><strong>${escapeHtml(guest.first_name)} ${escapeHtml(guest.last_name)}</strong> ${guest.walk_in ? '<span class="badge badge-walkin">Walk-in</span>' : ''}</td>
+      <td><strong>${escapeHtml(displayName)}</strong> ${guest.walk_in ? '<span class="badge badge-walkin">Walk-in</span>' : ''}</td>
       <td>${vipText}</td>
       <td>+${Number(guest.plus_ones) || 0}</td>
       <td>${statusText}</td>
@@ -248,7 +259,7 @@ function renderAdminTable() {
     });
 
     tr.querySelector('.remove-guest-btn').addEventListener('click', () => {
-      removeGuest(guest.id, `${guest.first_name} ${guest.last_name}`);
+      removeGuest(guest.id, displayName);
     });
 
     tableBody.appendChild(tr);
@@ -423,7 +434,7 @@ function setupEventListeners() {
     renderAdminTable();
   });
 
-  // Admin Add Guest Form
+  // Admin Add Guest Form (Last Name Optional)
   document.getElementById('admin-add-guest-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const first = document.getElementById('admin-first').value.trim();
@@ -432,7 +443,7 @@ function setupEventListeners() {
     const isVip = document.getElementById('admin-vip').checked;
     const isCheckedIn = document.getElementById('admin-checkin').checked;
 
-    if (first && last) {
+    if (first) {
       await addGuest({
         first_name: first,
         last_name: last,
@@ -469,7 +480,7 @@ function setupEventListeners() {
     });
   });
 
-  // Walk-in Modal
+  // Walk-in Modal (Last Name Optional)
   const walkinModal = document.getElementById('walkin-modal');
   const walkinForm = document.getElementById('walkin-form');
 
@@ -500,7 +511,7 @@ function setupEventListeners() {
     const immediateCheckin = document.getElementById('walkin-checkin').checked;
     const plusOnes = parseInt(document.getElementById('walkin-plus-ones').value, 10) || 0;
 
-    if (first && last) {
+    if (first) {
       await addGuest({
         first_name: first,
         last_name: last,
@@ -514,7 +525,7 @@ function setupEventListeners() {
     }
   });
 
-  // Edit Guest Modal
+  // Edit Guest Modal (Last Name Optional)
   const editModal = document.getElementById('edit-guest-modal');
   const editForm = document.getElementById('edit-guest-form');
 
@@ -537,7 +548,7 @@ function setupEventListeners() {
     const walkIn = document.getElementById('edit-walkin').checked;
     const checkedIn = document.getElementById('edit-checkin').checked;
 
-    if (!id || !first || !last) return;
+    if (!id || !first) return;
 
     let checkInTime = existing ? existing.check_in_time : null;
     if (checkedIn && !checkInTime) checkInTime = new Date().toISOString();
