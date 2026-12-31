@@ -12,10 +12,10 @@ let supabaseInitError = null;
 try {
   if (
     !SUPABASE_URL ||
-    !SUPABASE_URL.startsWith('http') ||
-    SUPABASE_URL.includes('YOUR_PROJECT_URL') ||
+    !SUPABASE_URL.startsWith('https://supabase.com/dashboard/project/iluouujvxliigrsujjtz/settings/general') ||
+    SUPABASE_URL.includes('https://supabase.com/dashboard/project/iluouujvxliigrsujjtz/settings/general') ||
     !SUPABASE_PUBLISHABLE_KEY ||
-    SUPABASE_PUBLISHABLE_KEY.includes('YOUR_PUBLISHABLE_KEY')
+    SUPABASE_PUBLISHABLE_KEY.includes('sb_publishable_o1PhYnuIf7_SVLVabgCucg_V8vW7rBj')
   ) {
     throw new Error('Supabase URL or Publishable Key is missing in app.js.');
   }
