@@ -399,6 +399,27 @@ input:-webkit-autofill:active {
 .btn-danger { background: rgba(239, 68, 68, 0.15); color: var(--ruby-red); border: 1px solid rgba(239, 68, 68, 0.3); }
 .btn-sm { padding: 0.5rem 0.85rem; min-height: 38px; font-size: 0.82rem; }
 
+.admin-actions-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.btn-icon-edit {
+  background: rgba(212, 175, 55, 0.14);
+  color: var(--gold-primary);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  cursor: pointer;
+  padding: 0.55rem;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .btn-icon-danger {
   background: rgba(239, 68, 68, 0.12);
   color: var(--ruby-red);
@@ -499,7 +520,7 @@ input:-webkit-autofill:active {
   -webkit-overflow-scrolling: touch;
 }
 
-.admin-table { width: 100%; min-width: 480px; border-collapse: collapse; text-align: left; font-size: 0.88rem; }
+.admin-table { width: 100%; min-width: 500px; border-collapse: collapse; text-align: left; font-size: 0.88rem; }
 .admin-table th { background: rgba(255, 255, 255, 0.03); padding: 0.75rem 0.85rem; color: var(--text-secondary); font-weight: 600; border-bottom: 1px solid var(--border-color); }
 .admin-table td { padding: 0.7rem 0.85rem; border-bottom: 1px solid rgba(255, 255, 255, 0.03); vertical-align: middle; }
 
