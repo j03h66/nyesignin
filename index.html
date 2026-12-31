@@ -253,6 +253,27 @@
     </div>
   </div>
 
+  <!-- ADMIN PASSWORD MODAL -->
+  <div id="admin-auth-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Admin Access</h2>
+        <button id="close-admin-auth-btn" class="btn-icon" type="button" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="admin-auth-form">
+        <div class="form-group">
+          <label for="admin-password-input">Admin Password</label>
+          <input type="password" id="admin-password-input" required placeholder="Enter admin password" autocomplete="off">
+        </div>
+        <p id="admin-auth-error" class="login-error hidden" style="margin-top: 0.6rem;">Incorrect password.</p>
+        <div class="modal-actions">
+          <button type="button" id="cancel-admin-auth-btn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-gold">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>
