@@ -232,11 +232,20 @@ function renderAdminTable() {
       <td>+${Number(guest.plus_ones) || 0}</td>
       <td>${statusText}</td>
       <td style="text-align: right;">
-        <button class="btn-icon-danger remove-guest-btn" type="button" title="Remove Guest" aria-label="Remove guest">
-          <i data-lucide="trash-2"></i>
-        </button>
+        <div class="admin-actions-cell">
+          <button class="btn-icon-edit edit-guest-btn" type="button" title="Edit Guest" aria-label="Edit guest">
+            <i data-lucide="pencil"></i>
+          </button>
+          <button class="btn-icon-danger remove-guest-btn" type="button" title="Remove Guest" aria-label="Remove guest">
+            <i data-lucide="trash-2"></i>
+          </button>
+        </div>
       </td>
     `;
+
+    tr.querySelector('.edit-guest-btn').addEventListener('click', () => {
+      openEditModal(guest);
+    });
 
     tr.querySelector('.remove-guest-btn').addEventListener('click', () => {
       removeGuest(guest.id, `${guest.first_name} ${guest.last_name}`);
@@ -268,6 +277,27 @@ async function addGuest(guestData) {
   const { error } = await supabase.from('guests').insert([guestData]);
   if (error) {
     alert(`Could not add guest: ${error.message}`);
+  } else {
+    fetchGuests();
+  }
+}
+
+function openEditModal(guest) {
+  document.getElementById('edit-guest-id').value = guest.id;
+  document.getElementById('edit-first').value = guest.first_name || '';
+  document.getElementById('edit-last').value = guest.last_name || '';
+  document.getElementById('edit-plus-ones').value = Number(guest.plus_ones) || 0;
+  document.getElementById('edit-vip').checked = Boolean(guest.vip);
+  document.getElementById('edit-walkin').checked = Boolean(guest.walk_in);
+  document.getElementById('edit-checkin').checked = Boolean(guest.checked_in);
+  document.getElementById('edit-guest-modal').classList.remove('hidden');
+  refreshIcons();
+}
+
+async function updateGuest(id, updates) {
+  const { error } = await supabase.from('guests').update(updates).eq('id', id);
+  if (error) {
+    alert(`Could not update guest: ${error.message}`);
   } else {
     fetchGuests();
   }
@@ -482,6 +512,47 @@ function setupEventListeners() {
       });
       closeModal();
     }
+  });
+
+  // Edit Guest Modal
+  const editModal = document.getElementById('edit-guest-modal');
+  const editForm = document.getElementById('edit-guest-form');
+
+  const closeEditModal = () => {
+    editModal.classList.add('hidden');
+    editForm.reset();
+  };
+
+  document.getElementById('close-edit-modal-btn').addEventListener('click', closeEditModal);
+  document.getElementById('cancel-edit-btn').addEventListener('click', closeEditModal);
+
+  editForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('edit-guest-id').value;
+    const existing = guests.find(g => String(g.id) === String(id));
+    const first = document.getElementById('edit-first').value.trim();
+    const last = document.getElementById('edit-last').value.trim();
+    const plusOnes = parseInt(document.getElementById('edit-plus-ones').value, 10) || 0;
+    const vip = document.getElementById('edit-vip').checked;
+    const walkIn = document.getElementById('edit-walkin').checked;
+    const checkedIn = document.getElementById('edit-checkin').checked;
+
+    if (!id || !first || !last) return;
+
+    let checkInTime = existing ? existing.check_in_time : null;
+    if (checkedIn && !checkInTime) checkInTime = new Date().toISOString();
+    if (!checkedIn) checkInTime = null;
+
+    await updateGuest(id, {
+      first_name: first,
+      last_name: last,
+      plus_ones: plusOnes,
+      vip,
+      walk_in: walkIn,
+      checked_in: checkedIn,
+      check_in_time: checkInTime
+    });
+    closeEditModal();
   });
 
   // CSV Import
