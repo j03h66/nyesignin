@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const SUPABASE_URL = 'YOUR_PROJECT_URL';
 const SUPABASE_PUBLISHABLE_KEY = 'YOUR_PUBLISHABLE_KEY';
 const USERNAME_DOMAIN = '@nye.local';
-const ADMIN_PASSWORD = 'CHANGE_ME';
+const ADMIN_PASSWORD = 'admin';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
