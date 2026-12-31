@@ -13,6 +13,7 @@ let searchQuery = '';
 let adminSearchQuery = '';
 let realtimeChannel = null;
 let adminUnlocked = false;
+let editingGuestId = null;
 
 function refreshIcons() {
   if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -38,6 +39,16 @@ function showLoginError(message) {
   if (!loginError) return;
   loginError.textContent = message;
   loginError.classList.remove('hidden');
+}
+
+function showEditError(message) {
+  const editError = document.getElementById('edit-guest-error');
+  if (!editError) {
+    alert(message);
+    return;
+  }
+  editError.textContent = message;
+  editError.classList.remove('hidden');
 }
 
 function getSampleGuests() {
@@ -294,6 +305,7 @@ async function addGuest(guestData) {
 }
 
 function openEditModal(guest) {
+  editingGuestId = guest.id;
   document.getElementById('edit-guest-id').value = guest.id;
   document.getElementById('edit-first').value = guest.first_name || '';
   document.getElementById('edit-last').value = guest.last_name || '';
@@ -301,17 +313,30 @@ function openEditModal(guest) {
   document.getElementById('edit-vip').checked = Boolean(guest.vip);
   document.getElementById('edit-walkin').checked = Boolean(guest.walk_in);
   document.getElementById('edit-checkin').checked = Boolean(guest.checked_in);
+  document.getElementById('edit-guest-error').classList.add('hidden');
   document.getElementById('edit-guest-modal').classList.remove('hidden');
   refreshIcons();
 }
 
 async function updateGuest(id, updates) {
-  const { error } = await supabase.from('guests').update(updates).eq('id', id);
+  const { data, error } = await supabase
+    .from('guests')
+    .update(updates)
+    .eq('id', id)
+    .select();
+
   if (error) {
-    alert(`Could not update guest: ${error.message}`);
-  } else {
-    fetchGuests();
+    showEditError(`Save failed: ${error.message}`);
+    return false;
   }
+
+  if (!data || data.length === 0) {
+    showEditError('Save failed: Supabase blocked the update (check RLS UPDATE policy on guests) or could not find that guest ID.');
+    return false;
+  }
+
+  await fetchGuests();
+  return true;
 }
 
 async function removeGuest(id, name) {
@@ -525,11 +550,15 @@ function setupEventListeners() {
     }
   });
 
-  // Edit Guest Modal (Last Name Optional)
+  // Edit Guest Modal (Last Name Optional, Robust Save)
   const editModal = document.getElementById('edit-guest-modal');
   const editForm = document.getElementById('edit-guest-form');
+  const saveEditBtn = document.getElementById('save-edit-btn');
+  const editError = document.getElementById('edit-guest-error');
 
   const closeEditModal = () => {
+    editingGuestId = null;
+    editError.classList.add('hidden');
     editModal.classList.add('hidden');
     editForm.reset();
   };
@@ -539,7 +568,9 @@ function setupEventListeners() {
 
   editForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const id = document.getElementById('edit-guest-id').value;
+    editError.classList.add('hidden');
+
+    const id = editingGuestId || document.getElementById('edit-guest-id').value;
     const existing = guests.find(g => String(g.id) === String(id));
     const first = document.getElementById('edit-first').value.trim();
     const last = document.getElementById('edit-last').value.trim();
@@ -548,22 +579,36 @@ function setupEventListeners() {
     const walkIn = document.getElementById('edit-walkin').checked;
     const checkedIn = document.getElementById('edit-checkin').checked;
 
-    if (!id || !first) return;
+    if (!id) {
+      showEditError('Missing guest ID — close and reopen Edit.');
+      return;
+    }
+    if (!first) {
+      showEditError('First Name is required.');
+      return;
+    }
 
     let checkInTime = existing ? existing.check_in_time : null;
     if (checkedIn && !checkInTime) checkInTime = new Date().toISOString();
     if (!checkedIn) checkInTime = null;
 
-    await updateGuest(id, {
-      first_name: first,
-      last_name: last,
-      plus_ones: plusOnes,
-      vip,
-      walk_in: walkIn,
-      checked_in: checkedIn,
-      check_in_time: checkInTime
-    });
-    closeEditModal();
+    saveEditBtn.disabled = true;
+    try {
+      const ok = await updateGuest(id, {
+        first_name: first,
+        last_name: last,
+        plus_ones: plusOnes,
+        vip,
+        walk_in: walkIn,
+        checked_in: checkedIn,
+        check_in_time: checkInTime
+      });
+      if (ok) closeEditModal();
+    } catch (err) {
+      showEditError(err.message || 'Unexpected error while saving.');
+    } finally {
+      saveEditBtn.disabled = false;
+    }
   });
 
   // CSV Import
